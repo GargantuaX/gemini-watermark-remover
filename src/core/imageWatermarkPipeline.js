@@ -11,6 +11,7 @@ import { createRejectedPipelineResult } from './pipelineResult.js';
 import { runAcceptedAlphaRepairPipeline } from './pipelineAcceptedExecutor.js';
 import { createAcceptedPipelineFinalResult } from './pipelineFinalization.js';
 import { interpolateAlphaMap, resizeAlphaMapArea } from './adaptiveDetector.js';
+import { measureFlowFallbackChange } from './flowFallback.js';
 
 const NATIVE_ALPHA_SIZES = new Set([48, 96]);
 // Below this the sharper area-averaged edge over-removed on small preview
@@ -375,7 +376,7 @@ export function runImageWatermarkPipeline({
 
     const rankingStartedAt = nowMs();
     const ranked = rankCandidates(completed);
-    const best = rerunWithAreaAlpha({
+    let best = rerunWithAreaAlpha({
         best: ranked[0],
         alpha96,
         runCandidateWithHypothesis,
@@ -405,10 +406,28 @@ export function runImageWatermarkPipeline({
     if (best !== ranked[0]) {
         notifyCandidateCompleted({ options, candidate: best, debugTimings });
     }
-    const candidateSummaries = createSummaries(
-        best === ranked[0] ? ranked : [best, ...ranked.slice(1)],
-        failures
-    );
+    let summaryOrder = best === ranked[0] ? ranked : [best, ...ranked.slice(1)];
+    // On a Flow canvas an unrelated catalog fallback can introduce a new star.
+    // Only substitute a candidate with clear evidence of removing an existing one.
+    if (allowAdaptiveSearch !== false &&
+        measureFlowFallbackChange(originalImageData, best.result, alpha48) === 'added') {
+        const replacement = ranked.find(candidate => candidate !== best &&
+            measureFlowFallbackChange(originalImageData, candidate.result, alpha48, { removalOnly: true }) === 'removed');
+        if (!replacement) {
+            if (debugTimingsEnabled) {
+                debugTimings.candidateRankingMs = nowMs() - rankingStartedAt;
+                debugTimings.earlyExitReason = 'no-watermark-detected';
+                debugTimings.totalMs = nowMs() - totalStartedAt;
+            }
+            return createNoWatermarkResult({ createRejectedResult, originalImageData, collection, debugTimings });
+        }
+        // Keep the summary and the selected rank in the same final order.
+        // The score margin of the rejected winner no longer applies.
+        summaryOrder = [replacement, ...ranked.filter(candidate => candidate !== replacement)]
+            .map((candidate, index) => ({ ...candidate, rank: index + 1, selectionConfidence: 0 }));
+        best = summaryOrder[0];
+    }
+    const candidateSummaries = createSummaries(summaryOrder, failures);
     const selectionMeta = attachSelectionMeta(best.result.meta, {
         qualityStatus: best.qualitySignals?.qualityStatus,
         selectionConfidence: best.selectionConfidence,

@@ -5,10 +5,25 @@ import {
     computeSizeAdjustedConfidence,
     selectAdaptiveFineCandidate,
     interpolateAlphaMap,
+    resizeAlphaMapArea,
     detectAdaptiveWatermarkRegion,
     computeRegionSpatialCorrelation,
     shouldAttemptAdaptiveFallback
 } from '../../src/core/adaptiveDetector.js';
+
+test('area resampling integrates a pixel-center shift in target pixels on both axes', () => {
+    const source = new Float32Array([1, 0, 0, 0]);
+    const plain = resizeAlphaMapArea(source, 2, 4);
+    const shifted = resizeAlphaMapArea(source, 2, 4, 0.5);
+    assert.equal(plain[1 * 4 + 1], 1);
+    assert.equal(plain[1 * 4 + 2], 0);
+    assert.equal(shifted[1 * 4 + 2], 0.5);
+    assert.equal(shifted[2 * 4 + 1], 0.5);
+    assert.equal(shifted[2 * 4 + 2], 0.25);
+    assert.equal(shifted[2 * 4 + 3], 0);
+    assert.deepEqual(resizeAlphaMapArea(source, 2, 2), source);
+    assert.equal(resizeAlphaMapArea(source, 2, 2, 0.5)[3], 0.25);
+});
 
 function createSyntheticAlpha(size = 96) {
     const alpha = new Float32Array(size * size);
