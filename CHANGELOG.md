@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.48 - 2026-12-14
+
+- Fix skipped 50×50 watermarks on 1344×756 Flow exports (#185).
+- Fix 102×102 watermarks on 1530×2720 Flow exports that were brightened instead of removed (#190).
+- These two sizes and their rotated layouts now use a watermark box scaled to 1/15 of the short side. Other sizes are unchanged.
+- Reduce edits to unwatermarked images of these sizes, and dark patches or new outlines left next to the watermark by misaligned candidates. When such a candidate is rejected, the image is reported as skipped. A thin outline can remain on some images.
+
 ## 1.0.47 - 2026-11-24
 
 - Improve 48×48 V2 watermark localization and edge cleanup on supported landscape 1376×768 images (#181, #184, #187).
