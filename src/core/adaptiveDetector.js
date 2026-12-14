@@ -397,22 +397,24 @@ export function interpolateAlphaMap(sourceAlpha, sourceSize, targetSize) {
     return out;
 }
 
-export function resizeAlphaMapArea(sourceAlpha, sourceSize, targetSize) {
+// An equal offset on both output axes accounts for a different pixel-center
+// convention without blurring antialiased edges with a second resampling pass.
+export function resizeAlphaMapArea(sourceAlpha, sourceSize, targetSize, pixelOffset = 0) {
     if (targetSize <= 0) return new Float32Array(0);
-    if (sourceSize === targetSize) return new Float32Array(sourceAlpha);
+    if (sourceSize === targetSize && !pixelOffset) return new Float32Array(sourceAlpha);
 
     const out = new Float32Array(targetSize * targetSize);
     const scale = sourceSize / targetSize;
 
     for (let y = 0; y < targetSize; y++) {
-        const yStart = y * scale;
-        const yEnd = (y + 1) * scale;
+        const yStart = (y - pixelOffset) * scale;
+        const yEnd = (y + 1 - pixelOffset) * scale;
         const y0 = Math.floor(yStart);
         const y1 = Math.ceil(yEnd);
 
         for (let x = 0; x < targetSize; x++) {
-            const xStart = x * scale;
-            const xEnd = (x + 1) * scale;
+            const xStart = (x - pixelOffset) * scale;
+            const xEnd = (x + 1 - pixelOffset) * scale;
             const x0 = Math.floor(xStart);
             const x1 = Math.ceil(xEnd);
 

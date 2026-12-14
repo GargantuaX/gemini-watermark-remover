@@ -20,6 +20,7 @@ import { measureRowAlphaEvidence, supportsRowAlphaGain } from './rowAlphaEvidenc
 import { measurePlaneAlphaEvidence } from './planeAlphaEvidence.js';
 import { findVerifiedV2LocalGeometry, verifyFixedV2WhiteSource } from './v2LocalGeometry.js';
 import { findBestTemplateWarp } from './templateAlignment.js';
+import { findFlowWatermarkTrial } from './flowWatermark.js';
 
 const AGGRESSIVE_FALLBACK_MAX_ABS_SPATIAL = 0.22;
 const AGGRESSIVE_FALLBACK_MAX_NEAR_BLACK_INCREASE = 0.05;
@@ -1315,8 +1316,47 @@ function createWeakV2SmallSourceWitness(input, fixedSelection, automaticSelectio
     return null;
 }
 
+function collectVerifiedFlowCandidate(input) {
+    const trial = findFlowWatermarkTrial(input);
+    if (!trial || measurePresenceLocalization(input.originalImageData, trial).repeatedTemplateCollision) {
+        return null;
+    }
+    // The source verifies both position and opacity. A nearby dark trial
+    // can otherwise brighten the mark and score well against its own mask.
+    return {
+        hypotheses: [{
+            ...createCandidateHypothesis(trial),
+            presenceStatus: 'confirmed',
+            discoveryRole: 'source-witness-rescue'
+        }],
+        hasSupplementalSourceWitness: false,
+        presenceConfirmed: true,
+        bestEffortFallback: false,
+        bestEffortReason: null,
+        fixedSelection: null,
+        automaticSelection: {
+            selectedTrial: trial,
+            candidatePool: [trial],
+            source: trial.source,
+            alphaMap: trial.alphaMap,
+            position: trial.position,
+            config: trial.config,
+            adaptiveConfidence: null,
+            standardSpatialScore: trial.originalSpatialScore,
+            standardGradientScore: trial.originalGradientScore,
+            templateWarp: trial.templateWarp,
+            alphaGain: trial.alphaGain,
+            decisionTier: trial.decisionTier ?? 'validated-match'
+        }
+    };
+}
+
 export function collectInitialWatermarkCandidates(input = {}) {
     const selectCandidate = input.selectCandidate ?? selectInitialCandidate;
+    if (selectCandidate === selectInitialCandidate) {
+        const flow = collectVerifiedFlowCandidate(input);
+        if (flow) return flow;
+    }
     const fixedSelection = selectCandidate({
         ...createSelectorRequest(input),
         allowAutomaticSearch: false,
