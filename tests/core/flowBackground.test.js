@@ -82,6 +82,8 @@ for (const [name, width, height] of [
         assert.ok(saved.equals(Buffer.from(imageData.data.buffer)));
         assert.equal(meta.applied, false);
         assert.equal(meta.skipReason, 'no-watermark-detected');
+        // The interface reads this tier to decide whether to report a removal.
+        assert.equal(meta.decisionTier, 'insufficient');
         assert.ok(debugTimings.completedCandidateCount > 0);
     });
 }

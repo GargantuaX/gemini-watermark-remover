@@ -61,7 +61,8 @@ function createNoWatermarkResult({
     createRejectedResult,
     originalImageData,
     collection,
-    debugTimings
+    debugTimings,
+    decisionTier
 }) {
     const selection = collection?.automaticSelection ?? collection?.fixedSelection ?? {};
     return createRejectedResult({
@@ -72,7 +73,7 @@ function createNoWatermarkResult({
         originalSpatialScore: selection.standardSpatialScore ?? null,
         originalGradientScore: selection.standardGradientScore ?? null,
         source: 'skipped',
-        decisionTier: selection.decisionTier ?? 'insufficient',
+        decisionTier: decisionTier ?? selection.decisionTier ?? 'insufficient',
         selectionDebug: null
     });
 }
@@ -419,7 +420,10 @@ export function runImageWatermarkPipeline({
                 debugTimings.earlyExitReason = 'no-watermark-detected';
                 debugTimings.totalMs = nowMs() - totalStartedAt;
             }
-            return createNoWatermarkResult({ createRejectedResult, originalImageData, collection, debugTimings });
+            // The rejected winner's tier no longer describes the returned image.
+            return createNoWatermarkResult({
+                createRejectedResult, originalImageData, collection, debugTimings, decisionTier: 'insufficient'
+            });
         }
         // Keep the summary and the selected rank in the same final order.
         // The score margin of the rejected winner no longer applies.
